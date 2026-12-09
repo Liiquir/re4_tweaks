@@ -6,6 +6,9 @@
 #include "../external/eHooking/Hook.h"
 #include "Utils.h"
 
+// CameraTweaks.cpp
+void ControllerFreeCam_OnPadRead();
+
 uintptr_t* ptrRifleMovAddr;
 uintptr_t* ptrInvMovAddr;
 uintptr_t* ptrFocusAnimFldAddr;
@@ -144,6 +147,9 @@ void __cdecl PadRead_hook()
 		LogRawAimState();
 
 	PadRead_orig();
+
+	// Integrate the right stick into the camera position once per game tick (needs this tick's stick values).
+	ControllerFreeCam_OnPadRead();
 }
 
 int iMinFocusTime;

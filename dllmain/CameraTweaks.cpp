@@ -40,8 +40,14 @@ static bool useImprovedCam()
 	return (re4t::cfg->bCameraImprovements && isKeyboardMouse()) || isFreeCamController();
 }
 
-static void ControllerFreeCamAccumulate()
+// Called from our PadRead() wrapper (KeyboardMouseTweaks.cpp) once per game tick, after the game has read the pad.
+// Doing it here instead of inside calcDepressionRatio means it also runs while walking/running, where the
+// game uses a different camera routine.
+void ControllerFreeCam_OnPadRead()
 {
+	if (!isFreeCamController() || !fMousePosX || !AnalogRX_8)
+		return;
+
 	const float deadzone = 0.12f;
 
 	float sx = (float)*AnalogRX_8 / 127.0f;
@@ -249,9 +255,6 @@ void re4t::init::CameraTweaks()
 		{
 			if (useImprovedCam())
 			{
-				if (isFreeCamController())
-					ControllerFreeCamAccumulate();
-
 				// Invert the X float if it reaches its limit.
 				// Makes it so we can fully rotate the camera.
 				if ((*fMousePosX == 1.0f) || (*fMousePosX == -1.0f))
@@ -347,9 +350,8 @@ void re4t::init::CameraTweaks()
 			// Code we replaced
 			*(uint32_t*)(regs.esi + 0xFC) = 0x4020300;
 
-			if (re4t::cfg->bResetCameraWhenRunning
-				&& ((re4t::cfg->bCameraImprovements && !re4t::cfg->bUseMouseTurning && isKeyboardMouse())
-					|| isFreeCamController()))
+			if ((re4t::cfg->bResetCameraWhenRunning && re4t::cfg->bCameraImprovements && !re4t::cfg->bUseMouseTurning && isKeyboardMouse())
+				|| (re4t::cfg->bControllerFreeCameraResetWhenRunning && isFreeCamController()))
 			{
 				*fMousePosX = 0.0f;
 				*fMousePosY = 0.0f;

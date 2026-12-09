@@ -98,6 +98,7 @@ public:
 	bool bRemoveExtraXinputDeadzone = true;
 	bool bControllerFreeCamera = false;
 	float fControllerFreeCameraSpeed = 1.0f;
+	bool bControllerFreeCameraResetWhenRunning = false;
 	bool bOverrideXinputDeadzone = true;
 	float fXinputDeadzone = 0.4f;
 	bool bAllowReloadWithoutAiming_controller = false;
