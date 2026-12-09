@@ -228,6 +228,9 @@ void ReadSettingsIni(std::wstring ini_path, setType type)
 		re4t::cfg->fControllerSensitivity = ini.getFloat("CONTROLLER", "ControllerSensitivity", re4t::cfg->fControllerSensitivity);
 		re4t::cfg->fControllerSensitivity = fmin(fmax(re4t::cfg->fControllerSensitivity, 0.5f), 4.0f); // limit between 0.5 - 4.0
 		re4t::cfg->bRemoveExtraXinputDeadzone = ini.getBool("CONTROLLER", "RemoveExtraXinputDeadzone", re4t::cfg->bRemoveExtraXinputDeadzone);
+		re4t::cfg->bControllerFreeCamera = ini.getBool("CONTROLLER", "ControllerFreeCamera", re4t::cfg->bControllerFreeCamera);
+		re4t::cfg->fControllerFreeCameraSpeed = ini.getFloat("CONTROLLER", "ControllerFreeCameraSpeed", re4t::cfg->fControllerFreeCameraSpeed);
+		re4t::cfg->fControllerFreeCameraSpeed = fmin(fmax(re4t::cfg->fControllerFreeCameraSpeed, 0.25f), 4.0f); // limit between 0.25 - 4.0
 		re4t::cfg->bOverrideXinputDeadzone = ini.getBool("CONTROLLER", "OverrideXinputDeadzone", re4t::cfg->bOverrideXinputDeadzone);
 		re4t::cfg->fXinputDeadzone = ini.getFloat("CONTROLLER", "XinputDeadzone", re4t::cfg->fXinputDeadzone);
 		re4t::cfg->fXinputDeadzone = fmin(fmax(re4t::cfg->fXinputDeadzone, 0.0f), 3.5f); // limit between 0.0 - 3.5
@@ -676,6 +679,8 @@ void re4t_cfg::WriteSettings(bool trainerOnly)
 		ini.setBool("CONTROLLER", "OverrideControllerSensitivity", re4t::cfg->bOverrideControllerSensitivity);
 		ini.setFloat("CONTROLLER", "ControllerSensitivity", re4t::cfg->fControllerSensitivity);
 		ini.setBool("CONTROLLER", "RemoveExtraXinputDeadzone", re4t::cfg->bRemoveExtraXinputDeadzone);
+		ini.setBool("CONTROLLER", "ControllerFreeCamera", re4t::cfg->bControllerFreeCamera);
+		ini.setFloat("CONTROLLER", "ControllerFreeCameraSpeed", re4t::cfg->fControllerFreeCameraSpeed);
 		ini.setBool("CONTROLLER", "OverrideXinputDeadzone", re4t::cfg->bOverrideXinputDeadzone);
 		ini.setFloat("CONTROLLER", "XinputDeadzone", re4t::cfg->fXinputDeadzone);
 		ini.setBool("CONTROLLER", "SmoothAnalogTurning", re4t::cfg->bSmoothAnalogTurning);
@@ -1028,6 +1033,8 @@ void re4t_cfg::LogSettings()
 	spd::log()->info("| {:<30} | {:>15} |", "OverrideControllerSensitivity", re4t::cfg->bOverrideControllerSensitivity ? "true" : "false");
 	spd::log()->info("| {:<30} | {:>15} |", "ControllerSensitivity", re4t::cfg->fControllerSensitivity);
 	spd::log()->info("| {:<30} | {:>15} |", "RemoveExtraXinputDeadzone", re4t::cfg->bRemoveExtraXinputDeadzone ? "true" : "false");
+	spd::log()->info("| {:<30} | {:>15} |", "ControllerFreeCamera", re4t::cfg->bControllerFreeCamera ? "true" : "false");
+	spd::log()->info("| {:<30} | {:>15} |", "ControllerFreeCameraSpeed", re4t::cfg->fControllerFreeCameraSpeed);
 	spd::log()->info("| {:<30} | {:>15} |", "OverrideXinputDeadzone", re4t::cfg->bOverrideXinputDeadzone ? "true" : "false");
 	spd::log()->info("| {:<30} | {:>15} |", "XinputDeadzone", re4t::cfg->fXinputDeadzone);
 	spd::log()->info("| {:<30} | {:>15} |", "SmoothAnalogTurning", re4t::cfg->bSmoothAnalogTurning ? "true" : "false");

@@ -1178,6 +1178,27 @@ void cfgMenuRender()
 						ImGui::TextWrapped("Removes unnecessary deadzones that were added for Xinput controllers.");
 					}
 
+					// ControllerFreeCamera
+					if ((OptionsFilter.PassFilter("ControllerFreeCamera") && OptionsFilter.IsActive()) || !OptionsFilter.IsActive())
+					{
+						ImGui_ColumnSwitch();
+
+						re4t::cfg->HasUnsavedChanges |= ImGui::Checkbox("ControllerFreeCamera", &re4t::cfg->bControllerFreeCamera);
+
+						ImGui_ItemSeparator();
+
+						ImGui::Dummy(ImVec2(10, 10 * esHook._cur_monitor_dpi));
+						ImGui::TextWrapped("Makes the right stick move the camera like a mouse: the camera stays where you leave it instead of snapping back behind the character. The \"ResetCamera...\" options from the Mouse tab also apply to the controller.");
+
+						ImGui::Dummy(ImVec2(10, 10 * esHook._cur_monitor_dpi));
+
+						ImGui::PushItemWidth(ImGui::GetContentRegionAvail().x - ImGui::CalcTextSize("Camera Speed").x);
+						ImGui::BeginDisabled(!re4t::cfg->bControllerFreeCamera);
+						re4t::cfg->HasUnsavedChanges |= ImGui::SliderFloat("Camera Speed", &re4t::cfg->fControllerFreeCameraSpeed, 0.25f, 4.0f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+						ImGui::EndDisabled();
+						ImGui::PopItemWidth();
+					}
+
 					// EnableDeadzoneOverride
 					if ((OptionsFilter.PassFilter("EnableDeadzoneOverride") && OptionsFilter.IsActive()) || !OptionsFilter.IsActive())
 					{

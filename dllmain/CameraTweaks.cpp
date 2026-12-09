@@ -1,4 +1,6 @@
 #include <iostream>
+#include <cmath>
+#include <algorithm>
 #include "dllmain.h"
 #include "Patches.h"
 #include "Settings.h"
@@ -24,12 +26,41 @@ int8_t* AnalogRY_9;
 
 uintptr_t* knife_r3_set40_jmpAddr;
 
+// ControllerFreeCamera: the vanilla game treats the right stick as an absolute camera offset (stick released = camera
+// back behind the player). With this option the stick is integrated into fMousePosX/fMousePosY every frame, the same
+// values the mouse uses, so the controller can reuse all of the CameraImprovements (KB/M) logic.
+static bool isFreeCamController()
+{
+	return re4t::cfg->bControllerFreeCamera && isController();
+}
+
+// True when the improved/mouse-style camera code path should be used for the current input device.
+static bool useImprovedCam()
+{
+	return (re4t::cfg->bCameraImprovements && isKeyboardMouse()) || isFreeCamController();
+}
+
+static void ControllerFreeCamAccumulate()
+{
+	const float deadzone = 0.12f;
+
+	float sx = (float)*AnalogRX_8 / 127.0f;
+	float sy = (float)*AnalogRY_9 / 127.0f;
+
+	if (fabsf(sx) < deadzone) sx = 0.0f;
+	if (fabsf(sy) < deadzone) sy = 0.0f;
+
+	// deltaTime_70 is 1.0 at 30 FPS and 0.5 at 60 FPS, keeping speed framerate-independent.
+	// fMousePosX: 1.0 == 180 degrees, so 0.04 per 30fps-frame at full tilt is ~216 deg/s.
+	float step = 0.04f * re4t::cfg->fControllerFreeCameraSpeed * GlobalPtr()->deltaTime_70;
+
+	*fMousePosX = std::clamp(*fMousePosX + (sx * step), -1.0f, 1.0f); // hitting +-1.0 wraps around (full 360)
+	*fMousePosY = *fMousePosY - (sy * step);                          // clamped later in calcDepressionRatio_yClamp
+}
+
 double CameraControl__getCameraPitch_hook()
 {
-	if (!re4t::cfg->bCameraImprovements)
-		return 0.0;
-
-	if (isController())
+	if (!useImprovedCam())
 		return 0.0;
 
 	// We originally used fCameraPosY, but that value gets reset early in some cases, such as when using the knife, leading 
@@ -144,7 +175,7 @@ void re4t::init::CameraTweaks()
 			// Original multi was just deltaTime
 			float fNewMulti = GlobalPtr()->deltaTime_70;
 
-			if (re4t::cfg->bCameraImprovements && isKeyboardMouse())
+			if (useImprovedCam())
 				fNewMulti *= 1.5f;
 
 			// Code we replaced
@@ -178,7 +209,7 @@ void re4t::init::CameraTweaks()
 			if (*fCameraPosX != 0.0f)
 				fCameraPosX_backup = *fCameraPosX;
 
-			if (!re4t::cfg->bCameraImprovements || isController())
+			if (!useImprovedCam())
 			{
 				float tmp = 0.0f;
 				float tmp2 = 0.0f;
@@ -201,7 +232,7 @@ void re4t::init::CameraTweaks()
 	{
 		void operator()(injector::reg_pack& regs)
 		{
-			if (!re4t::cfg->bCameraImprovements || isController())
+			if (!useImprovedCam())
 			{
 				*fMousePosX = *(float*)(regs.ebp - 0x508);
 				*fMousePosY = *(float*)(regs.ebp - 0x50C);
@@ -216,8 +247,11 @@ void re4t::init::CameraTweaks()
 	{
 		void operator()(injector::reg_pack& regs)
 		{
-			if (re4t::cfg->bCameraImprovements && isKeyboardMouse())
+			if (useImprovedCam())
 			{
+				if (isFreeCamController())
+					ControllerFreeCamAccumulate();
+
 				// Invert the X float if it reaches its limit.
 				// Makes it so we can fully rotate the camera.
 				if ((*fMousePosX == 1.0f) || (*fMousePosX == -1.0f))
@@ -248,7 +282,7 @@ void re4t::init::CameraTweaks()
 			float fNewY;
 			float range = *C_RANGE_1097;
 
-			if (re4t::cfg->bCameraImprovements && isKeyboardMouse())
+			if (useImprovedCam())
 				fNewY = -(*fMousePosY * 127.0f);
 			else
 				fNewY = (float)*AnalogRY_9;
@@ -276,7 +310,7 @@ void re4t::init::CameraTweaks()
 
 			*(float*)(regs.esi + 0x204) = tmp;
 
-			if (re4t::cfg->bCameraImprovements && isKeyboardMouse())
+			if (useImprovedCam())
 			{
 				*fMousePosX = 0.0f;
 
@@ -313,10 +347,9 @@ void re4t::init::CameraTweaks()
 			// Code we replaced
 			*(uint32_t*)(regs.esi + 0xFC) = 0x4020300;
 
-			if (re4t::cfg->bCameraImprovements 
-				&& re4t::cfg->bResetCameraWhenRunning 
-				&& !re4t::cfg->bUseMouseTurning
-				&& isKeyboardMouse())
+			if (re4t::cfg->bResetCameraWhenRunning
+				&& ((re4t::cfg->bCameraImprovements && !re4t::cfg->bUseMouseTurning && isKeyboardMouse())
+					|| isFreeCamController()))
 			{
 				*fMousePosX = 0.0f;
 				*fMousePosY = 0.0f;
@@ -335,7 +368,7 @@ void re4t::init::CameraTweaks()
 			regs.ebp = regs.esp;
 			regs.eax = *(uint32_t*)(regs.ebp + 0x8);
 
-			if (re4t::cfg->bCameraImprovements && isKeyboardMouse())
+			if (useImprovedCam())
 			{
 				// Reseting AnalogRX_8 here fixes a weird issue that would occur in the vanilla game.
 				// When turning the camera to the side, pressing the aim button, and then releasing it, the camera
@@ -358,7 +391,7 @@ void re4t::init::CameraTweaks()
 		void operator()(injector::reg_pack& regs)
 		{
 			// MouseTurn type A needs this regardless of whether or not CameraImprovements is enabled.
-			if (!re4t::cfg->bCameraImprovements && !(re4t::cfg->bUseMouseTurning && (re4t::cfg->iMouseTurnType == MouseTurnTypes::TypeA)))
+			if (!re4t::cfg->bCameraImprovements && !isFreeCamController() && !(re4t::cfg->bUseMouseTurning && (re4t::cfg->iMouseTurnType == MouseTurnTypes::TypeA)))
 			{
 				float tmp = 0.0f;
 				__asm {fst tmp}
@@ -377,7 +410,7 @@ void re4t::init::CameraTweaks()
 			__asm {fstp tmp}
 
 			// MouseTurn type A needs this regardless of whether or not CameraImprovements is enabled.
-			if (!re4t::cfg->bCameraImprovements && !(re4t::cfg->bUseMouseTurning && (re4t::cfg->iMouseTurnType == MouseTurnTypes::TypeA)))
+			if (!re4t::cfg->bCameraImprovements && !isFreeCamController() && !(re4t::cfg->bUseMouseTurning && (re4t::cfg->iMouseTurnType == MouseTurnTypes::TypeA)))
 			{
 				*fMousePosY = tmp;
 			}
@@ -391,7 +424,7 @@ void re4t::init::CameraTweaks()
 	{
 		void operator()(injector::reg_pack& regs)
 		{
-			if (!re4t::cfg->bCameraImprovements && isKeyboardMouse())
+			if (!useImprovedCam())
 			{
 				*fMousePosY = 0.0f;
 			}
@@ -413,7 +446,7 @@ void re4t::init::CameraTweaks()
 			float tmp = 0.0f;
 			__asm {fst tmp}
 
-			if (!re4t::cfg->bCameraImprovements || isController())
+			if (!useImprovedCam())
 				*wepPitch = tmp;
 			else
 				*wepPitch = std::clamp(tmp, -1.0f, 1.0f);
@@ -436,7 +469,7 @@ void re4t::init::CameraTweaks()
 			// you had to move the mouse all the way down before fCameraPosY would begin decreasing again.
 			// This solution is just better. We also allow fCameraPosY to go a bit above/beyond 1.0f/-1.0f to give a bit more
 			// range to the camera.
-			if (re4t::cfg->bCameraImprovements && isKeyboardMouse())
+			if (useImprovedCam())
 				*fMousePosY = std::clamp(*fMousePosY, -0.44f, 0.44f);
 			else // Vanilla behavior.
 			{
@@ -460,7 +493,7 @@ void re4t::init::CameraTweaks()
 		{
 			void operator()(injector::reg_pack& regs)
 			{
-				if (re4t::cfg->bCameraImprovements && isKeyboardMouse())
+				if (useImprovedCam())
 					regs.ef |= (1 << regs.zero_flag);
 				else
 					regs.ef &= ~(1 << regs.zero_flag);
@@ -486,7 +519,7 @@ void re4t::init::CameraTweaks()
 		{
 			void operator()(injector::reg_pack& regs)
 			{
-				if (!re4t::cfg->bCameraImprovements || isController())
+				if (!useImprovedCam())
 				{
 					*wepPitch = 0.0f;
 				}
@@ -505,7 +538,7 @@ void re4t::init::CameraTweaks()
 		{
 			void operator()(injector::reg_pack& regs)
 			{
-				if (!re4t::cfg->bCameraImprovements || isController())
+				if (!useImprovedCam())
 				{
 					*wepPitch = 0.0f;
 				}
@@ -538,7 +571,7 @@ void re4t::init::CameraTweaks()
 		{
 			void operator()(injector::reg_pack& regs)
 			{
-				if ((bool)regs.eax || (re4t::cfg->bCameraImprovements && isKeyboardMouse()))
+				if ((bool)regs.eax || (useImprovedCam()))
 				{
 					*(uint32_t*)(regs.esi + 0xFC) = 0x10600;
 
@@ -557,7 +590,7 @@ void re4t::init::CameraTweaks()
 		{
 			void operator()(injector::reg_pack& regs)
 			{
-				if (!re4t::cfg->bCameraImprovements || isController())
+				if (!useImprovedCam())
 					*wepPitch = 0.0f;
 			}
 		}; injector::MakeInline<wep19_r3_ready00>(pattern.count(1).get(0).get<uint32_t>(0), pattern.count(1).get(0).get<uint32_t>(6));
@@ -577,7 +610,7 @@ void re4t::init::CameraTweaks()
 			{
 				regs.ecx = *(uint32_t*)(regs.esi + 0x7D8);
 
-				if (re4t::cfg->bCameraImprovements && isKeyboardMouse())
+				if (useImprovedCam())
 				{
 					PlayerPtr()->ang_A0.y += fCameraPosX_backup;
 					*fMousePosX += fCameraPosX_backup;
@@ -594,7 +627,7 @@ void re4t::init::CameraTweaks()
 		{
 			void operator()(injector::reg_pack& regs)
 			{
-				if (re4t::cfg->bCameraImprovements && isKeyboardMouse())
+				if (useImprovedCam())
 				{
 					*(uint32_t*)(regs.esi + 0x428) = 0;
 				}
@@ -609,7 +642,7 @@ void re4t::init::CameraTweaks()
 		{
 			void operator()(injector::reg_pack& regs)
 			{
-				if (!re4t::cfg->bCameraImprovements || isController())
+				if (!useImprovedCam())
 				{
 					*fMousePosX = 0.0f;
 				}
@@ -621,7 +654,7 @@ void re4t::init::CameraTweaks()
 		{
 			void operator()(injector::reg_pack& regs)
 			{
-				if (!re4t::cfg->bCameraImprovements || re4t::cfg->bResetCameraAfterUsingKnife || isController())
+				if (!useImprovedCam() || re4t::cfg->bResetCameraAfterUsingKnife)
 				{
 					*fMousePosY = 0.0f;
 				}

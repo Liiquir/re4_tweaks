@@ -96,6 +96,8 @@ public:
 	bool bOverrideControllerSensitivity = false;
 	float fControllerSensitivity = 1.0f;
 	bool bRemoveExtraXinputDeadzone = true;
+	bool bControllerFreeCamera = false;
+	float fControllerFreeCameraSpeed = 1.0f;
 	bool bOverrideXinputDeadzone = true;
 	float fXinputDeadzone = 0.4f;
 	bool bAllowReloadWithoutAiming_controller = false;
